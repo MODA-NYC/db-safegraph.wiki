@@ -1,0 +1,25 @@
+# Normalization Logic #
+
+## What is normalization? ##
+All counts in SafeGraph are based upon observed devices. However, not all people in the city have a device. How to we estimate the actual number of people visiting a place if not everyone has a SafeGraph-enabled device?
+
+This is where normalization comes in. There are a few tables we can use to estimate the population.
+1. #### Home Panel Summary ####
+The home panel summary, provided by SafeGraph, gives the number of devices that reside in a given census block group. Each time period has its own home panel summary. Weekly data publishes both a weekly patterns file and a home panel summary for that week. Likewise monthly patterns are released with a monthly HPS.
+
+2. #### Census ####
+Safegraph provides complete census data annually (via American Community Survey or decennial census).
+
+3. #### Patterns ####
+Inside the patterns tables (weekly or monthly), there are two different kinds of counts. One is a Point of Interest's visitor count. But also there is a breakdown of where people visited from. If too few people visit, the number is not recorded, but otherwise there is a JSON object that gives which block group people came from, and how many visited.
+
+## How is normalization calculated? ##
+The general strategy is to multiply the visits by a population multiplier. This multiplier is *population* / *devices residing*. The multiplier can be calculated on a large, citywide scale. But here we decided to create a multiplier for each POI based on the census block groups visited.
+
+The population multiplier is calculated separately for each point of interest. After all multipliers are found, all values, such as visits per hour, weekly visits, visitor_cbg, or any other field for that time period can be multiplied with this multiplier to convert, or normalize, device counts to a population estimate.
+
+To calculate the multiplier for a point of interest, the program loops through the census block groups listed in the visitor_home_cbg column of the weekly patterns table. For each CBG listed, The program looks up the population of the CBG from the census table, and the devices residing from the home panel summary. Then each of these values is multiplied by the number of devices seen in the patterns table and a running sum is kept of weighted population and weighted device counts. This will create a weighted average. After all visitor home CBGs have been taken into account, the sum of the weighted population is divided by the sum of the weighted devices. When divided, the weights cancel out and you have the weighted multiplier.
+
+One might ask why we do not take the population count from the visitor_home_cbg. Often the number to normalize, such as raw_visit_counts or raw_visitor_counts, will be larger than the sum of the population in the visitor_home_cbg field. This is because, if the CBG has too few people visiting, the CBG will be omitted for privacy. Also, if the visitor is outside the US, the CBG will not appear, even for Canada where the CBG is known but the census data is not available. Only US visitors are counted in the visitor_home_cbg. The multiplier is the best estimate based on information available. However, the data normalized is aggregated and does not omit device counts (unless there are fewer than four visitors to a POI, in which case it defaults to 4, or 0 if there were none). The raw count includes international travelers, and will include people even if they are the only people from their CBG.  Multiplying the count by the multiplier gives the best results and will ensure all devices are included in the normalization.
+
+
