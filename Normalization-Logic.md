@@ -30,7 +30,7 @@ for each POI
         ### with census block groups as the key 
         ### and the number of devices seen in that block group is the value
         
-        or each cbg, number_device_visits in POI['visitor_home_cbg']
+        for each cbg, number_device_visits in POI['visitor_home_cbg']
             cbg_population = lookup census population by cbg
             cbg_devices = lookup device count by cbg
             pop_count = pop_count + (cbg_population * number_device_visits)
